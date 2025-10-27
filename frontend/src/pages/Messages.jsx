@@ -5,7 +5,7 @@ import {
 } from "../redux/api/messageApiSlice";
 import toast from "react-hot-toast";
 
-const Messages = ({ selectedConvo, userInfo, socket }) => {
+const Messages = ({ selectedConvo, userInfo, socket, setLastMessage }) => {
   const [text, setText] = useState("");
   const [fileUrl, setFileUrl] = useState(null);
   const [messages, setMessages] = useState([]);
@@ -62,6 +62,8 @@ const Messages = ({ selectedConvo, userInfo, socket }) => {
         data: { text: text.trim(), fileUrl: fileUrl },
         conversation_Id: selectedConvo._id,
       }).unwrap();
+      console.log("res : ", res);
+      setLastMessage(res);
       toast.dismiss();
       if (!res) {
         toast.error("no respond");
@@ -116,9 +118,6 @@ const Messages = ({ selectedConvo, userInfo, socket }) => {
               Send
             </button>
           </form>
-          {/* <button onClick={happen} className="bg-red">
-            HAPPEN
-          </button> */}
         </div>
       )}
     </>
