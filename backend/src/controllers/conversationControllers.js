@@ -1,5 +1,6 @@
 import asyncHandler from "../middlewares/asyncHandler.js";
 import Conversation from "../models/conversationModel.js";
+import Message from "../models/messageModel.js";
 
 const createConversation = asyncHandler(async (req, res) => {
   const { participants } = req.body;
@@ -30,14 +31,31 @@ const createConversation = asyncHandler(async (req, res) => {
 });
 
 const getMyConversations = asyncHandler(async (req, res) => {
-  const myConversations = await Conversation.find({
+  let myConversations = await Conversation.find({
     participants: req.user._id,
   }).populate({
     path: "participants",
     select: "username",
-    match: { _id: { $ne: req.user._id } }, // ← Exclude current user
+    match: { _id: { $ne: req.user._id } },
   });
-  res.send(myConversations);
+
+  myConversations =
+  await Promise.all(
+    myConversations.map(async (convo) => {
+      const lastMessage = await Message.findOne({ chatId: convo._id })
+        .sort({ createdAt: -1 })
+        .lean(); // get plain object instead of Mongoose doc
+      console.log("last msg :", lastMessage);
+      // convo.lastMessage = lastMessage
+      // console.log("convo :", {
+      //   ...convo.toObject(),
+      //   lastMessage: lastMessage || null,
+      // });
+      return { ...convo.toObject(), lastMessage: lastMessage || null };
+    })
+  );
+
+  res.status(200).json(myConversations);
 });
 
 export { createConversation, getMyConversations };
