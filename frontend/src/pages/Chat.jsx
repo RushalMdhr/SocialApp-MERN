@@ -1,12 +1,13 @@
-import { useEffect, useState } from "react";
+import { useDebugValue, useEffect, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { logout } from "../redux/api/authSlice";
-import { data, useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import { useLogoutMutation } from "../redux/api/userApiSlice";
 import toast from "react-hot-toast";
 import { useGetAllConversationsQuery } from "../redux/api/conversationApiSlice";
 import Messages from "./Messages";
 import { useGetAllMessagesByIdQuery } from "../redux/api/messageApiSlice";
+import { socket } from "./components/socket";
 
 const Chat = () => {
   //_____________________VARIABLES ______________________________________
@@ -17,15 +18,24 @@ const Chat = () => {
   const dispatch = useDispatch();
   const navigate = useNavigate();
 
+  // _________________ SOCKET CONNECTION SETUP __________________
+  socket.on("connect", () => {
+    console.log("Connected with ID:", socket.id);
+    // Add user to online list
+    if (userInfo?.id) {
+      socket.emit("addUser", userInfo.id);
+    }
+  });
+  // _______________SOCKET EVENT LISTENERS _________________
+  useEffect(() => {
+    if (!socket || !selectedConvo) return;
+    socket.emit("join_room", selectedConvo._id);
+  }, [selectedConvo]);
+
   //_____________________________ API SLICES ______________________
   const [logoutBackend] = useLogoutMutation();
   const { data: myConversations, isLoading: fetchingConvo } =
     useGetAllConversationsQuery();
-  const { data: messages, isLoading: fetchingMessages } =
-    useGetAllMessagesByIdQuery(
-      { conversation_Id: selectedConvo?._id },
-      { skip: !selectedConvo?._id }
-    );
 
   //_____________________________ IMPORTED FUNCTIONS ______________________
   useEffect(() => {
@@ -37,6 +47,8 @@ const Chat = () => {
       toast.success("Conversations loaded!");
     }
   }, [fetchingConvo, myConversations]);
+
+
 
   //_____________________________ FUNCTIONS ______________________
   const handleLogout = async () => {
@@ -53,10 +65,7 @@ const Chat = () => {
       toast.error(error);
     }
   };
-  myConversations && console.log('my conversation :', myConversations)
-
-  const happen = () => {
-  };
+  myConversations && console.log("my conversation :", myConversations);
 
   return (
     <>
@@ -84,13 +93,11 @@ const Chat = () => {
                 </div>
               ) : (
                 <div className="text-blue-400 font-bold">
-                  {convo.name ? (
-                    convo.name
-                  ) : (
-                    convo.participants.map((n) => (
-                      <div key={n._id}>{n.username} </div>
-                    ))
-                  )}
+                  {convo.name
+                    ? convo.name
+                    : convo.participants.map((n) => (
+                        <div key={n._id}>{n.username} </div>
+                      ))}
                 </div>
               )}
               <div className="text-red-400 font-bold">
@@ -105,12 +112,11 @@ const Chat = () => {
       <div>
         <h1>chats here</h1>
         <Messages
-          messages={messages}
           selectedConvo={selectedConvo}
           userInfo={userInfo}
+          socket={socket}
         />
       </div>
-      <button onClick={happen}>happen</button>
     </>
   );
 };
